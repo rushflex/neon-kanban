@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Neon Kanban — Çevrimdışı Görev Panosu</title>
+  <meta name="description" content="Neon Kanban: sürükle-bırak destekli, çevrimdışı çalışan, verilerini yalnızca tarayıcında saklayan neon cyberpunk görev panosu (PWA).">
+  <meta name="theme-color" content="#070a12">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Neon Kanban">
+  <meta property="og:title" content="Neon Kanban — Çevrimdışı Görev Panosu">
+  <meta property="og:description" content="Sürükle, bırak, tamamla. Sıfır bağımlılık, çevrimdışı PWA görev panosu.">
+  <meta property="og:type" content="website">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#board">Panoya geç</a>
+
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="brand" href="#" aria-label="Neon Kanban ana sayfa">
+        <span class="brand__logo" aria-hidden="true">NK</span>
+        <span>Neon <b>Kanban</b></span>
+      </a>
+      <nav class="topnav" aria-label="Bağlantılar">
+        <span class="offline-pill" id="net-pill" title="Bağlantı durumu"><i aria-hidden="true"></i><span id="net-label">Çevrimiçi</span></span>
+        <a href="https://rushflex.github.io/rushflex-portfolio/" target="_blank" rel="noopener">Portfolyo <span aria-hidden="true">↗</span></a>
+        <a class="is-cta" href="https://github.com/rushflex/neon-kanban" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          GitHub'da Aç
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ==================== BAŞLIK + İSTATİSTİKLER ==================== -->
+    <section class="board-head" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Çevrimdışı PWA · localStorage</p>
+        <h1 id="page-title">Neon <span class="grad-text">Kanban</span></h1>
+        <p class="board-head__sub">Görevlerini sürükle, bırak, tamamla. Her şey yalnızca bu tarayıcıda saklanır; internet olmadan da çalışır.</p>
+      </div>
+      <ul class="stats" aria-label="Pano özeti">
+        <li class="stat stat--todo">
+          <dl>
+            <dt>Toplam</dt>
+            <dd id="stat-total">0</dd>
+          </dl>
+        </li>
+        <li class="stat stat--doing">
+          <dl>
+            <dt>Devam eden</dt>
+            <dd id="stat-doing">0</dd>
+          </dl>
+        </li>
+        <li class="stat stat--done">
+          <dl>
+            <dt>Tamamlanan</dt>
+            <dd id="stat-done">0</dd>
+          </dl>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ==================== ARAÇ ÇUBUĞU ==================== -->
+    <section class="toolbar" aria-label="Arama ve filtreler">
+      <div class="search" id="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <label class="sr-only" for="search">Görev ara</label>
+        <input id="search" type="search" placeholder="Görev ara: başlık ya da not…" autocomplete="off" spellcheck="false">
+        <button class="search__clear" id="search-clear" type="button" aria-label="Aramayı temizle">×</button>
+      </div>
+      <div class="filter">
+        <label class="sr-only" for="priority-filter">Önceliğe göre filtrele</label>
+        <select id="priority-filter">
+          <option value="all">Tüm öncelikler</option>
+          <option value="high">Yüksek öncelik</option>
+          <option value="normal">Normal öncelik</option>
+          <option value="low">Düşük öncelik</option>
+        </select>
+      </div>
+      <button class="btn btn--ghost" id="clear-done" type="button" title="Tamamlanan tüm görevleri kaldır">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+        Tamamlananları temizle
+      </button>
+      <span class="toolbar__spacer" aria-hidden="true"></span>
+      <button class="btn btn--primary toolbar__new" id="new-task" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Yeni görev
+      </button>
+    </section>
+
+    <!-- ==================== İLERLEME ==================== -->
+    <div class="progress-row">
+      <span class="progress-row__label" id="progress-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+        İlerleme
+      </span>
+      <div class="progress" id="progress-track" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress__bar" id="progress-bar"></div>
+      </div>
+      <span class="progress-row__value" id="progress-value"><b>0</b> / 0 · <span>%0</span></span>
+    </div>
+
+    <!-- ==================== PANO ==================== -->
+    <div class="board" id="board">
+      <section class="column" data-status="todo" aria-labelledby="col-todo-title">
+        <header class="column__head">
+          <span class="column__dot" aria-hidden="true"></span>
+          <h2 class="column__title" id="col-todo-title">Yapılacak</h2>
+          <span class="column__count" id="count-todo" aria-label="Görev sayısı">0</span>
+          <button class="column__add" type="button" data-add="todo" aria-label="Yapılacak sütununa görev ekle" title="Görev ekle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </header>
+        <div class="column__list" id="list-todo" data-list="todo"></div>
+        <div class="column__foot">
+          <button class="column__new" type="button" data-add="todo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Görev ekle
+          </button>
+        </div>
+      </section>
+
+      <section class="column" data-status="doing" aria-labelledby="col-doing-title">
+        <header class="column__head">
+          <span class="column__dot" aria-hidden="true"></span>
+          <h2 class="column__title" id="col-doing-title">Devam Ediyor</h2>
+          <span class="column__count" id="count-doing" aria-label="Görev sayısı">0</span>
+          <button class="column__add" type="button" data-add="doing" aria-label="Devam Ediyor sütununa görev ekle" title="Görev ekle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </header>
+        <div class="column__list" id="list-doing" data-list="doing"></div>
+        <div class="column__foot">
+          <button class="column__new" type="button" data-add="doing">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Görev ekle
+          </button>
+        </div>
+      </section>
+
+      <section class="column" data-status="done" aria-labelledby="col-done-title">
+        <header class="column__head">
+          <span class="column__dot" aria-hidden="true"></span>
+          <h2 class="column__title" id="col-done-title">Tamamlandı</h2>
+          <span class="column__count" id="count-done" aria-label="Görev sayısı">0</span>
+          <button class="column__add" type="button" data-add="done" aria-label="Tamamlandı sütununa görev ekle" title="Görev ekle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </header>
+        <div class="column__list" id="list-done" data-list="done"></div>
+        <div class="column__foot">
+          <button class="column__new" type="button" data-add="done">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Görev ekle
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <footer class="site-footer">
+      <span><strong>Neon Kanban</strong> v1.0.0 · MIT lisans · Veriler yalnızca bu tarayıcıda saklanır; sunucuya hiçbir şey gönderilmez.</span>
+      <span><a href="https://github.com/rushflex/neon-kanban" target="_blank" rel="noopener">GitHub</a> · <a href="https://rushflex.github.io/rushflex-portfolio/" target="_blank" rel="noopener">Portfolyo ↗</a></span>
+    </footer>
+  </main>
+
+  <!-- ==================== GÖREV DİYALOĞU ==================== -->
+  <dialog class="dialog" id="task-dialog" aria-labelledby="dialog-title">
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="dialog-title">Yeni görev</h2>
+      <button class="dialog__close" type="button" id="dialog-close" aria-label="Kapat">✕</button>
+    </div>
+    <form class="dialog__form" id="task-form" novalidate>
+      <div class="dialog__body">
+        <input type="hidden" id="task-id" value="">
+        <div class="field">
+          <label class="field__label" for="task-title">Başlık <small><span id="title-count">0</span> / 80</small></label>
+          <input type="text" id="task-title" name="title" maxlength="80" placeholder="Örn: README'ye ekran görüntüsü ekle" autocomplete="off" required aria-describedby="title-error">
+          <p class="field__error" id="title-error" role="alert" hidden>Başlık boş olamaz.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="task-note">Not <small>isteğe bağlı</small></label>
+          <textarea id="task-note" name="note" maxlength="240" placeholder="Kısa bir açıklama ekleyebilirsin…"></textarea>
+        </div>
+        <div class="field">
+          <span class="field__label" id="prio-label">Öncelik</span>
+          <div class="prio-pick" role="radiogroup" aria-labelledby="prio-label">
+            <label><input type="radio" name="priority" value="low"><span>Düşük</span></label>
+            <label><input type="radio" name="priority" value="normal" checked><span>Normal</span></label>
+            <label><input type="radio" name="priority" value="high"><span>Yüksek</span></label>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="task-status">Sütun</label>
+          <select id="task-status" name="status">
+            <option value="todo">Yapılacak</option>
+            <option value="doing">Devam Ediyor</option>
+            <option value="done">Tamamlandı</option>
+          </select>
+        </div>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" id="dialog-cancel">Vazgeç</button>
+        <button class="btn btn--primary" type="submit" id="dialog-save">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>

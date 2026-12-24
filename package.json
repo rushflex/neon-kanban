@@ -1,0 +1,11 @@
+{
+  "name": "neon-kanban",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Çevrimdışı çalışan, sürükle-bırak destekli neon cyberpunk görev panosu (PWA)",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "license": "MIT",
+  "author": "Rush Flex"
+}
