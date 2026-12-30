@@ -1,0 +1,231 @@
+name: Discord Bildirimi
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      mesaj:
+        description: "Test bildirimi için özel mesaj (boş bırakılırsa varsayılan metin gönderilir)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bildir:
+    name: Discord webhook bildirimi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Webhook gizli anahtarını kontrol et
+        id: kontrol
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_WEBHOOK_URL gizli anahtarı tanımlı değil; Discord bildirimi atlandı."
+            echo "aktif=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "aktif=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Discord bildirimi gönder
+        if: steps.kontrol.outputs.aktif == 'true'
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action || '' }}
+          ACTOR: ${{ github.actor }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message || '' }}
+          HEAD_AUTHOR: ${{ github.event.head_commit.author.name || github.actor }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          RELEASE_NAME: ${{ github.event.release.name || '' }}
+          RELEASE_URL: ${{ github.event.release.html_url || '' }}
+          RELEASE_BODY: ${{ github.event.release.body || '' }}
+          INPUT_MESAJ: ${{ github.event.inputs.mesaj || '' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from datetime import datetime, timezone
+
+          # Proje vitrini: başlık, neon renk ve varsa canlı demo adresi.
+          PROJECTS = {
+              "rushflex/rushflex-portfolio": {
+                  "ad": "RushFlex Portfolio",
+                  "renk": 0x00F0FF,
+                  "site": "https://rushflex.github.io/rushflex-portfolio/",
+              },
+              "rushflex/corenya-ui": {
+                  "ad": "Corenya UI",
+                  "renk": 0xFF2BD6,
+                  "site": "https://rushflex.github.io/corenya-ui/",
+              },
+              "rushflex/corenya-gradient": {
+                  "ad": "Corenya Gradient",
+                  "renk": 0x7C3AED,
+                  "site": "https://rushflex.github.io/corenya-gradient/",
+              },
+              "rushflex/neon-kanban": {
+                  "ad": "Neon Kanban",
+                  "renk": 0x3DF5A5,
+                  "site": "https://rushflex.github.io/neon-kanban/",
+              },
+              "rushflex/neon-weather": {
+                  "ad": "Neon Hava",
+                  "renk": 0x38BDF8,
+                  "site": "https://rushflex.github.io/neon-weather/",
+              },
+              "rushflex/corenya-utils": {
+                  "ad": "corenya-utils",
+                  "renk": 0xF7DF1E,
+                  "site": "",
+              },
+          }
+
+          webhook = os.environ.get("WEBHOOK", "").strip()
+          repo = os.environ.get("REPO", "rushflex/rushflex")
+          info = PROJECTS.get(repo, {"ad": repo.split("/")[-1], "renk": 0x00F0FF, "site": ""})
+          site = info["site"] or f"https://github.com/{repo}"
+          event = os.environ.get("EVENT", "workflow_dispatch")
+          actor = os.environ.get("ACTOR", "rushflex")
+          ref_name = os.environ.get("REF_NAME", "main")
+          sha = os.environ.get("SHA", "")
+          run_url = os.environ.get("RUN_URL", "")
+          commit_url = os.environ.get("COMMIT_URL", "")
+          short_sha = sha[:7] if sha else ""
+
+          def temizle(value, limit):
+              """Kontrol karakterlerini temizler ve metni güvenli biçimde kısaltır."""
+              text = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
+              text = "".join(ch for ch in text if ch == "\n" or ch == "\t" or ord(ch) >= 32)
+              text = text.strip()
+              return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+          def satir(value):
+              """Tek satırlık güvenli metin (commit başlığı vb.)."""
+              return temizle(value, 500).replace("\n", " ").replace("\t", " ").strip()
+
+          def link(etiket, url):
+              return f"[{etiket}]({url})" if url else etiket
+
+          if event == "push":
+              commits = []
+              try:
+                  parsed = json.loads(os.environ.get("COMMITS_JSON") or "[]")
+                  if isinstance(parsed, list):
+                      commits = [c for c in parsed if isinstance(c, dict) and c.get("message")]
+              except (TypeError, ValueError):
+                  commits = []
+
+              if commits:
+                  satirlar = []
+                  for commit in commits[:5]:
+                      mesaj = satir(str(commit.get("message", "")).split("\n", 1)[0]) or "Başlıksız commit"
+                      cid = str(commit.get("id", ""))[:7]
+                      satirlar.append(f"• `{mesaj}`" + (f" (`{cid}`)" if cid else ""))
+                  if len(commits) > 5:
+                      satirlar.append(f"• … ve {len(commits) - 5} commit daha")
+              else:
+                  satirlar = []
+                  if os.environ.get("HEAD_MESSAGE"):
+                      satirlar.append(f"• `{satir(os.environ['HEAD_MESSAGE'].split(chr(10), 1)[0])}`")
+
+              baslik = f"🚀 {info['ad']} · Yeni kod gönderildi"
+              aciklama = f"`{repo}` deposunun `{ref_name}` dalına yeni kod gönderildi."
+              if satirlar:
+                  aciklama += "\n\n" + "\n".join(satirlar)
+              olay = "Kod gönderimi (push)"
+              dal = ref_name
+              ekstra = [("Commit", f"[{short_sha}]({commit_url})" if short_sha else "-")]
+          elif event == "release":
+              tag = os.environ.get("RELEASE_TAG") or ref_name
+              name = satir(os.environ.get("RELEASE_NAME") or tag)
+              body = temizle(os.environ.get("RELEASE_BODY", ""), 900)
+              baslik = f"🏷️ {info['ad']} · {tag} yayınlandı"
+              aciklama = f"**{name}** sürümü yayınlandı."
+              if body:
+                  aciklama += "\n\n" + body
+              olay = "Sürüm yayınlandı"
+              dal = tag
+              ekstra = [("Sürüm", link(tag, os.environ.get("RELEASE_URL", "")))]
+          else:
+              mesaj = temizle(os.environ.get("INPUT_MESAJ", ""), 900)
+              baslik = f"🧪 {info['ad']} · Test bildirimi"
+              aciklama = mesaj or "Webhook bağlantısı başarıyla test edildi. Tüm sistemler neon ışıkları altında çalışıyor. ⚡"
+              olay = "Manuel test"
+              dal = ref_name
+              ekstra = [("Commit", f"[{short_sha}]({commit_url})" if short_sha else "-")]
+
+          baglantilar = [link("Canlı Demo", info["site"])] if info["site"] else []
+          baglantilar += [link("Kaynak Kod", f"https://github.com/{repo}"), link("Çalıştırma", run_url)]
+          baglantilar = [b for b in baglantilar if b]
+
+          fields = [
+              {"name": "Olay", "value": olay, "inline": True},
+              {"name": "Dal / Etiket", "value": f"`{temizle(dal, 80)}`", "inline": True},
+              {"name": "Gönderen", "value": f"[{temizle(actor, 60)}](https://github.com/{actor})", "inline": True},
+          ]
+          for isim, deger in ekstra:
+              if deger and deger != "-":
+                  fields.append({"name": isim, "value": deger, "inline": True})
+          fields.append({"name": "Bağlantılar", "value": " · ".join(baglantilar) or f"https://github.com/{repo}", "inline": False})
+
+          payload = {
+              "username": "Rush Flex · Kod Akışı",
+              "allowed_mentions": {"parse": []},
+              "embeds": [
+                  {
+                      "title": baslik[:256],
+                      "url": site,
+                      "description": aciklama[:4096],
+                      "color": info["renk"],
+                      "author": {
+                          "name": "Rush Flex · Açık Kaynak",
+                          "url": "https://github.com/rushflex",
+                          "icon_url": "https://github.com/rushflex.png?size=96",
+                      },
+                      "fields": fields,
+                      "footer": {"text": "Rush Flex · Açık Kaynak · GitHub Actions"},
+                      "timestamp": datetime.now(timezone.utc).isoformat(),
+                  }
+              ],
+          }
+
+          data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+          request = urllib.request.Request(
+              webhook,
+              data=data,
+              headers={
+                  "Content-Type": "application/json",
+                  "User-Agent": "RushFlex-Notify/1.0 GitHub-Actions",
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  status = response.status
+          except urllib.error.HTTPError as error:
+              detail = error.read().decode("utf-8", "replace")[:300]
+              raise SystemExit(f"Discord webhook hatası: HTTP {error.code} {detail}") from None
+          except urllib.error.URLError as error:
+              raise SystemExit(f"Discord webhook adresine ulaşılamadı: {error.reason}") from None
+
+          if status not in (200, 204):
+              raise SystemExit(f"Beklenmeyen Discord yanıtı: HTTP {status}")
+          print(f"Discord bildirimi gönderildi ({repo}, {event}, HTTP {status}).")
+          PY
